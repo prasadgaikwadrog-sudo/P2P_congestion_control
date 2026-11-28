@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P2P Transport Protocol & Packet Sniffer</title>
+<style>
+  :root {
+    --bg-main: #141210;
+    --bg-card: #1c1916;
+    --bg-subtle: #24201c;
+    --border: #332d27;
+    --accent-terracotta: #e07a5f;
+    --accent-amber: #f2cc8f;
+    --accent-sage: #81b29a;
+    --accent-copper: #d97706;
+    --text-primary: #f5efeb;
+    --text-muted: #a89f91;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Inter", sans-serif;
+    --font-mono: "Fira Code", "SF Mono", "Consolas", monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+    letter-spacing: -0.01em;
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 48px;
+    background: transparent;
+    border-bottom: 1px solid var(--border);
+  }
+  .brand {
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent-amber);
+  }
+  .slide-counter {
+    font-family: var(--font-mono);
+    color: var(--text-muted);
+    font-size: 0.85rem;
+  }
+
+  .deck-container {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(16px);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+    padding: 48px 64px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  .slide.active {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--accent-terracotta);
+    margin-bottom: 16px;
+  }
+  .tag::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent-terracotta);
+  }
+
+  h1 {
+    font-size: 2.8rem;
+    font-weight: 700;
+    line-height: 1.15;
+    margin-bottom: 16px;
+    color: var(--text-primary);
+  }
+  h2 {
+    font-size: 2.2rem;
+    font-weight: 600;
+    line-height: 1.2;
+    margin-bottom: 16px;
+    color: var(--text-primary);
+  }
+  p.lead {
+    font-size: 1.15rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+    max-width: 780px;
+    margin-bottom: 36px;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 28px;
+    transition: border-color 0.2s ease;
+  }
+  .card:hover { border-color: var(--accent-amber); }
+
+  .card-label {
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    color: var(--accent-terracotta);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 8px;
+  }
+  .card-title {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 12px;
+  }
+  .card p {
+    font-size: 0.95rem;
+    color: var(--text-muted);
+    line-height: 1.55;
+  }
+
+  .mono-box {
+    background: var(--bg-subtle);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    color: var(--accent-amber);
+    line-height: 1.5;
+    margin-top: 12px;
+  }
+
+  ul.clean-list {
+    list-style: none;
+    margin-top: 8px;
+  }
+  ul.clean-list li {
+    font-size: 0.95rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+    position: relative;
+    padding-left: 20px;
+    margin-bottom: 8px;
+  }
+  ul.clean-list li::before {
+    content: "—";
+    position: absolute;
+    left: 0;
+    color: var(--accent-terracotta);
+  }
+
+  footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 48px;
+    border-top: 1px solid var(--border);
+  }
+  .btn-group { display: flex; gap: 12px; }
+  button {
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    padding: 8px 18px;
+    border-radius: 6px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  button:hover {
+    background: var(--accent-terracotta);
+    color: #fff;
+    border-color: var(--accent-terracotta);
+  }
+
+  .nav-dots { display: flex; gap: 8px; }
+  .dot {
+    width: 20px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+  .dot.active {
+    background: var(--accent-amber);
+    width: 36px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">Transport Layer Protocol & Sniffer</div>
+  <div class="slide-counter" id="slideNum">01 / 06</div>
+</header>
+
+<main class="deck-container">
+
+  <!-- SLIDE 1 -->
+  <section class="slide active">
+    <span class="tag">Computer Networks Capstone</span>
+    <h1>Local Network P2P File System & Custom Transport Protocol</h1>
+    <p class="lead">An end-to-end transport layer engineered over raw UDP, featuring user-space AIMD Congestion Control, Sliding Window Flow Control, and an out-of-band Packet Sniffer.</p>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-label">Foundation</div>
+        <div class="card-title">Raw UDP Transport</div>
+        <p>Bypasses kernel TCP to implement reliability, 1024-byte chunking, and cumulative ACKs directly in user space.</p>
+      </div>
+      <div class="card">
+        <div class="card-label">Control Theory</div>
+        <div class="card-title">AIMD & Dual Window</div>
+        <p>Dynamic window scaling bounded by <code>min(cwnd, rwnd)</code> with Zero-Window Probing to prevent deadlocks.</p>
+      </div>
+      <div class="card">
+        <div class="card-label">Inspection</div>
+        <div class="card-title">Promiscuous Sniffer</div>
+        <p>Wireshark-level inspection parsing L3 (IPv4), L4 (UDP), and L7 headers with live terminal gauge visualizers.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 2 -->
+  <section class="slide">
+    <span class="tag">Protocol Specification</span>
+    <h2>Unified 12-Byte Binary Header</h2>
+    <p class="lead">All communication—discovery beacons, instant chat, metadata handshakes, and file chunks—multiplexes through a single UDP socket.</p>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-label">Binary Layout (Big-Endian)</div>
+        <div class="mono-box">
+ 0      1      2          3          7        9        11
++------+------+----------+----------+--------+--------+
+| TYPE | RSVD | SESS_ID  | SEQ_NUM  |  CWND  |  RWND  |
+| (1B) | (1B) |   (2B)   |   (4B)   |  (2B)  |  (2B)  |
++------+------+----------+----------+--------+--------+
+|               PAYLOAD (0 to 1024 BYTES)             |
++-----------------------------------------------------+</div>
+        <ul class="clean-list" style="margin-top: 14px;">
+          <li><strong>TYPE:</strong> Distinguishes Beacon, Chat, Meta, Data, ACK, and Probe.</li>
+          <li><strong>SESS_ID:</strong> Tracks independent streams without collision.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Zero-Config Discovery & Memory</div>
+        <div class="card-title">Decentralized P2P Mesh</div>
+        <ul class="clean-list">
+          <li><strong>Beacon Broadcasts:</strong> Nodes broadcast heartbeats on <code>255.255.255.255</code> to discover peers automatically.</li>
+          <li><strong>Persistent Cache:</strong> Discovered endpoints save to <code>known_peers.json</code> for 1-click reconnects.</li>
+          <li><strong>Full-Duplex I/O:</strong> Separate listener and disk-writer threads eliminate blocking during active transmissions.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 3 -->
+  <section class="slide">
+    <span class="tag">Congestion & Flow Control</span>
+    <h2>Dual-Window Regulation: min(cwnd, rwnd)</h2>
+    <p class="lead">Congestion control protects the network pipe; flow control protects the receiver buffer. The sender transmits strictly up to the smaller window.</p>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-label">Phase 1</div>
+        <div class="card-title">Slow Start</div>
+        <p><strong>Rule:</strong> <code>cwnd += 1.0</code> per ACK.<br>
+        Window doubles every RTT while below <code>ssthresh</code> to probe available bandwidth rapidly.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Phase 2</div>
+        <div class="card-title">Congestion Avoidance</div>
+        <p><strong>Rule:</strong> <code>cwnd += 1 / cwnd</code> per ACK.<br>
+        Additive linear expansion (+1 packet/RTT) above <code>ssthresh</code> to prevent sudden queue overflows.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Phase 3</div>
+        <div class="card-title">Multiplicative Decrease</div>
+        <p><strong>Rule:</strong> <code>cwnd = cwnd // 2</code> upon timeout.<br>
+        Halves the window instantly upon packet loss, producing the classic <strong>Sawtooth Waveform</strong>.</p>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top: 18px;">
+      <div class="card-label">Receiver Flow Control & Deadlock Prevention</div>
+      <p>The receiver advertises its available buffer space (<code>rwnd</code>) in every ACK. When <code>rwnd = 0</code>, the sender activates a <strong>Zero-Window Persist Timer</strong>, periodically probing until buffer space reopens.</p>
+    </div>
+  </section>
+
+  <!-- SLIDE 4 -->
+  <section class="slide">
+    <span class="tag">Network Observation</span>
+    <h2>Deep Packet Sniffer & Telemetry</h2>
+    <p class="lead">An out-of-band network analyzer built with native raw sockets, providing complete decapsulation without third-party dependencies.</p>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-label">Multi-Layer Decapsulation</div>
+        <ul class="clean-list">
+          <li><strong>Layer 3 (IP):</strong> Source/Destination IPs, TTL, Total Length, Protocol 17 (UDP).</li>
+          <li><strong>Layer 4 (UDP):</strong> Ports, Datagram Length, Checksum.</li>
+          <li><strong>Layer 7 (Custom):</strong> Packet Type, Sequence/ACK index, cwnd, and advertised rwnd.</li>
+          <li><strong>Byte Inspection:</strong> Formatted dual-column Hex and printable ASCII payload dump.</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Live Terminal Output</div>
+        <div class="mono-box">
+[CAPTURED: FILE_DATA] 192.168.1.101 -> 192.168.1.102
+├── L3: IPv4 (Len: 1044 bytes, TTL: 128)
+├── L4: UDP (Port 9999 -> 9999)
+└── L7: Custom AIMD Transport
+    ├── Seq: 34 | Ack: 33
+    ├── cwnd: 12  [======>      ]
+    └── rwnd:  8  (Effective: 8)
+0x0000: 48 65 6C 6C 6F 20 57 6F 72 6C 64  |Hello World|</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SLIDE 5 -->
+  <section class="slide">
+    <span class="tag">System Integration</span>
+    <h2>Cohesive Lifecycle & Message Flow</h2>
+    <p class="lead">Demonstrating how discovery, real-time messaging, sliding-window streaming, and packet inspection run simultaneously.</p>
+
+    <div class="card">
+      <div class="mono-box" style="font-size: 0.8rem; line-height: 1.45;">
+[PEER A: SENDER]                       [LAN SWITCH / ROUTER]                [PEER B: RECEIVER]
+       |                                         |                                  |
+       |----- 1. UDP Broadcast Beacon ---------->|---> 2. Auto-Discovery --------->| (Discovered)
+       |                                         |                                  |
+       |----- 3. Instant Chat ("Hello") -------->|--------------------------------->| (Rendered in Chat UI)
+       |                                         |                                  |
+       |----- 4. File Meta (Seq 0) ------------->|--------------------------------->| (Allocates Buffer)
+       |<---- 5. Handshake ACK (rwnd=10) --------|<---------------------------------|
+       |                                         |                                  |
+       |==== 6. Sliding Window Chunks (AIMD) ===>|                                  |
+       |      [Transmits up to min(cwnd, rwnd)]  |                                  |
+       |                                         |                                  |
+  [RAW SNIFFER]                                  |                                  |
+(Inspects L3/L4/L7,                              |                                  |
+ monitors live cwnd)                             |                                  |
+       |<=== 7. Cumulative ACKs =================|<=================================|</div>
+    </div>
+  </section>
+
+  <!-- SLIDE 6 -->
+  <section class="slide">
+    <span class="tag">Experimental Validation</span>
+    <h2>Performance Telemetry & Verification</h2>
+    <p class="lead">Quantitative evaluation confirming congestion backoff, flow control throttling, and bit-perfect data delivery.</p>
+
+    <div class="grid-3">
+      <div class="card">
+        <div class="card-label">Sawtooth Verified</div>
+        <div class="card-title">15% Drop Test</div>
+        <p>Artificial packet loss triggers instant multiplicative window halving, followed by linear recovery. Network collapse prevented.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Flow Throttling</div>
+        <div class="card-title">Slow Receiver Test</div>
+        <p>Simulated disk lag drains <code>rwnd</code> to 0. Sender cleanly pauses and recovers via Zero-Window Probes without deadlock.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-label">Data Integrity</div>
+        <div class="card-title">SHA-256 Checksum</div>
+        <p>Pre- and post-transfer cryptographic hashes match with 100% bit-perfection across all runs.</p>
+      </div>
+    </div>
+
+    <div class="mono-box" style="margin-top: 18px; color: var(--accent-sage);">
+[TELEMETRY SUMMARY]
+Gross Throughput: 2.45 Mbps | Net Goodput: 2.15 Mbps (87.7% Efficiency)
+Transmission Loss Recovery: 100% (Go-Back-N Retransmit) | Checksum: SHA-256 MATCH VERIFIED</div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="btn-group">
+    <button onclick="prevSlide()">Previous</button>
+    <button onclick="nextSlide()">Next</button>
+  </div>
+  <div class="nav-dots" id="dots"></div>
+  <button onclick="toggleFullScreen()">Fullscreen</button>
+</footer>
+
+<script>
+  let currentSlide = 0;
+  const slides = document.querySelectorAll('.slide');
+  const dotsContainer = document.getElementById('dots');
+  const counter = document.getElementById('slideNum');
+
+  slides.forEach((_, idx) => {
+    const d = document.createElement('div');
+    d.classList.add('dot');
+    if (idx === 0) d.classList.add('active');
+    d.onclick = () => goToSlide(idx);
+    dotsContainer.appendChild(d);
+  });
+  const dots = document.querySelectorAll('.dot');
+
+  function update() {
+    slides.forEach((s, idx) => s.classList.toggle('active', idx === currentSlide));
+    dots.forEach((d, idx) => d.classList.toggle('active', idx === currentSlide));
+    counter.innerText = `0${currentSlide + 1} / 0${slides.length}`;
+  }
+
+  function nextSlide() { if (currentSlide < slides.length - 1) { currentSlide++; update(); } }
+  function prevSlide() { if (currentSlide > 0) { currentSlide--; update(); } }
+  function goToSlide(n) { currentSlide = n; update(); }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'Space') nextSlide();
+    if (e.key === 'ArrowLeft') prevSlide();
+  });
+
+  function toggleFullScreen() {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+    else if (document.exitFullscreen) document.exitFullscreen();
+  }
+</script>
+</body>
+</html>
