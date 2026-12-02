@@ -330,7 +330,13 @@ class MultiPeerNode:
                 print(f"  • {Fore.GREEN}{data['name']:<15} {Fore.WHITE}(IP: {ip}:{data['port']})")
             print()
 
-
+"""print(f"{Fore.GREEN}Online as '{username}'. Listening on UDP port {DEFAULT_PORT}...")
+    print("Commands:")
+    print("  /peers                    - List online devices")
+    print("  /broadcast <msg>          - Send message to all devices")
+    print("  /msg <username> <msg>     - Send private message to device")
+    print("  /send <username> <path>   - Send file with AIMD congestion control")
+    print("  /quit                     - Exit network\n")"""
 def main():
     print(f"{Fore.CYAN}==================================================")
     print(f"{Fore.CYAN}  Multi-Peer Mesh Network (Chat & Congestion File)")
